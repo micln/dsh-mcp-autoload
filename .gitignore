@@ -4,3 +4,6 @@ node_modules/
 .agents/mcp.json.bak-*
 .agents/mcp.json.*.tmp
 .agents/mcp.json.lock*
+.build/
+# 本地用 pnpm 装 peer 依赖时生成（package.json 只有 peerDependencies，不属于发布产物）
+pnpm-lock.yaml

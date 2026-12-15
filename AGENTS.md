@@ -53,6 +53,7 @@ git tag vX.Y.Z && git push origin vX.Y.Z
 - MCP server 名进入 `McpClient.Config` 之前必须经 `normalizeServerName`：`@deepseek-ai/dsh-mcp-client` 的 `serverName` 带 `^[A-Za-z0-9_-]{1,32}$` 校验，中文名或超长名不规范化会直接抛错。
 - 改写用户的 `.agents/mcp.json` 必须走「加锁 → 备份 → 原子 rename → 写后校验」，且任何失败路径都不允许留下「文件声称的状态与会话实际能做到的状态不一致」。禁用时应先卸载成功再写盘。
 - 不要声明未使用的 `peerDependencies`（曾出现幽灵依赖 `@deepseek-ai/dsh-atomic-write`，npm 上也没有匹配的稳定版本）。
+- 版本范围两套判定规则不同：`engines.dsh` 由 DSH 用 `includePrerelease: true` 判定（`>=0.2.1-0 <0.4.0` 即可覆盖 `0.3.0-rc.2`），而 `peerDependencies` 由 npm 按严格预发布规则判定，**必须带显式的 `>=0.3.0-0` 分支**，写成 `>=0.2.1-0 <0.3.0 || >=0.3.0-0 <0.4.0`，否则预发布宿主安装时报 `ERESOLVE`。
 - 备份文件（`.bak-<时间戳>-<uuid>`）只保留最近 5 份；清理时只匹配本模块产出的文件名，绝不按前缀乱删。
 
 ## 多会话

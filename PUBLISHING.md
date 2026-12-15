@@ -10,11 +10,15 @@
 
 - `package.json.repository.url` 必须指向 GitHub 仓库本身。列表站的 npm 映射（`scripts/probe-npm.mjs`）只认包自带的 `repository` 指回被收录仓库，防止重名包挂靠；**漏了这一项，站点永远不会显示 npm 安装命令。**
 - `repository` 一经发布就固化在该版本 manifest 里；改仓库地址后要**重新发版**才会被探测到。
-- 官方 `@deepseek-ai/*` 包用 `peerDependencies`，且 peer 范围要带显式预发布分支，否则 harness 的预发布版本会被静默排除，用户安装时报 `ERESOLVE`：
+- 官方 `@deepseek-ai/*` 包用 `peerDependencies`，且 peer 范围要带显式预发布分支，否则 harness 的预发布版本会被静默排除，用户安装时报 `ERESOLVE`。两套判定规则不同，别混用：
 
   ```jsonc
-  // ❌ 看着宽，实际匹配不到 0.2.x-rc.N
-  "@deepseek-ai/dsh-mcp-client": ">=0.2.1-0 <0.3.0"
+  // engines.dsh：DSH 用 includePrerelease 判定，简单上限即可覆盖 0.3.0-rc.N
+  "engines": { "dsh": ">=0.2.1-0 <0.4.0" }
+
+  // peerDependencies：npm 用严格预发布规则判定
+  // ❌ 看着宽，实际匹配不到 0.3.0-rc.N（会 ERESOLVE）
+  "@deepseek-ai/dsh-mcp-client": ">=0.2.1-0 <0.4.0"
   // ✅ 在匹配的元组上带预发布标签
   "@deepseek-ai/dsh-mcp-client": ">=0.2.1-0 <0.3.0 || >=0.3.0-0 <0.4.0"
   ```

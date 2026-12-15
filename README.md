@@ -17,7 +17,7 @@ The panel above is the session MCP inventory. `time` comes from the project's `.
 
 ## Install
 
-Requires DSH `>=0.2.1-0 <0.3.0` and Node.js `^22.19.0 || >=24.0.0`. `dsh plugin`
+Requires DSH `>=0.2.1-0 <0.4.0` and Node.js `^22.19.0 || >=24.0.0`. `dsh plugin`
 forwards its arguments to pnpm inside the profile directory.
 
 ```sh
@@ -159,8 +159,11 @@ file to projects you trust, and review it when cloning others'.
 ## Compatibility
 
 Peer packages (`@deepseek-ai/cordis`, `@deepseek-ai/schemastery`,
-`@deepseek-ai/dsh-mcp-client`) are provided by the DSH installation; the
-bundle declares them only for version checks. Requires DSH >= 0.2.1-0 < 0.3.0.
+`@deepseek-ai/dsh-mcp-client`, `@deepseek-ai/dsh-typert-protocol`) are provided
+by the DSH installation; the bundle declares them only for version checks.
+Requires DSH `>=0.2.1-0 <0.4.0`. The two `@deepseek-ai/dsh-*` peer ranges carry
+an explicit `>=0.3.0-0` branch so a `0.3.0` prerelease host satisfies them under
+npm's strict prerelease rules, instead of failing the install with `ERESOLVE`.
 
 If a DSH upgrade removes a Client UI API this bundle calls, the dock renders
 `MCP servers · failed to render` — the reason on hover, and the same detail in

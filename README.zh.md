@@ -16,7 +16,7 @@
 
 ## 安装
 
-需要 DSH `>=0.2.1-0 <0.3.0` 与 Node.js `^22.19.0 || >=24.0.0`。`dsh plugin` 会把参数转发给
+需要 DSH `>=0.2.1-0 <0.4.0` 与 Node.js `^22.19.0 || >=24.0.0`。`dsh plugin` 会把参数转发给
 profile 目录里的 pnpm。
 
 ```sh
@@ -120,7 +120,7 @@ dsh plugin --profile web add /绝对路径/dsh-mcp-autoload
 
 ## 兼容性
 
-Peer 包（`@deepseek-ai/cordis`、`@deepseek-ai/schemastery`、`@deepseek-ai/dsh-mcp-client`）由 DSH 安装提供；bundle 声明它们仅用于版本检查。要求 DSH >= 0.2.1-0 < 0.3.0。
+Peer 包（`@deepseek-ai/cordis`、`@deepseek-ai/schemastery`、`@deepseek-ai/dsh-mcp-client`、`@deepseek-ai/dsh-typert-protocol`）由 DSH 安装提供；bundle 声明它们仅用于版本检查。要求 DSH `>=0.2.1-0 <0.4.0`。两个 `@deepseek-ai/dsh-*` peer 范围带显式的 `>=0.3.0-0` 分支，这样 `0.3.0` 预发布宿主在 npm 的严格预发布规则下也能匹配，不会在安装时报 `ERESOLVE`。
 
 若 DSH 升级后删除了本 bundle 用到的 Client UI API，停靠栏会显示
 `MCP 服务器 · 渲染失败`（悬停看原因，`console.error` 里是同样的信息），

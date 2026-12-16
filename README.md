@@ -165,6 +165,11 @@ Requires DSH `>=0.2.1-0 <0.4.0`. The two `@deepseek-ai/dsh-*` peer ranges carry
 an explicit `>=0.3.0-0` branch so a `0.3.0` prerelease host satisfies them under
 npm's strict prerelease rules, instead of failing the install with `ERESOLVE`.
 
+The tool inventory reads either host API: DSH 0.2's `ctx.tools.schemas(scope)`
+or DSH 0.3's `ctx.tools.getAll(scope)`. When the registry cannot answer yet (no
+selected root, ambiguous names), the panel still lists the manifest's servers,
+just without their tools.
+
 If a DSH upgrade removes a Client UI API this bundle calls, the dock renders
 `MCP servers · failed to render` — the reason on hover, and the same detail in
 `console.error` — instead of silently disappearing.

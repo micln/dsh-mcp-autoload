@@ -148,6 +148,7 @@ async function createFixture() {
     listener: handlers.get('agent/created'),
     setEnsure: (next) => { ensure = next },
     setToolSchemas: (next) => { toolSchemas = next },
+    setToolService: (next) => { ctx.tools = next },
     announce: (agent, signal) => {
       agents.set(agent.id, agent)
       return handlers.get('agent/created')({ agent, signal })
@@ -665,6 +666,58 @@ test('a late failure from a disposed agent does not write into the rebuilt sessi
     const errors = fixture.log.filter((line) => line.startsWith('error'))
     assert.equal(errors.length, 1)
     assert.match(errors[0], /skipping "alpha"/)
+    await assertNoLeakedRejections()
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('the inventory reads the tool registry through either host API', async (t) => {
+  if (skipWithoutHooks(t)) return
+  const fixture = await createFixture()
+  const root = await makeProject({ mcpServers: { alpha: { command: 'echo' }, beta: { command: 'echo' } } })
+  fixture.setEnsure(() => root)
+  const tools = [
+    { name: 'mcp__alpha__ping', description: 'ping', parameters: { type: 'object' } },
+    { name: 'mcp__beta__pong', description: 'pong', parameters: { type: 'object' } },
+  ]
+  const agent = createAgent('session-14')
+
+  try {
+    fixture.announce(agent)
+    await waitUntil(() => fixture.service.status('session-14').loading === false, 'discovery to settle')
+
+    // DSH 0.2 exposes `schemas(scope)`; DSH 0.3 replaced it with `getAll(scope)`,
+    // which returns whole definitions. Both must fill the same inventory.
+    for (const service of [
+      { schemas: () => tools },
+      { getAll: () => tools },
+      // 0.3 wins even when a host pads the service with a stale `schemas` field.
+      { schemas: undefined, getAll: () => tools },
+    ]) {
+      fixture.setToolService(service)
+      assert.deepEqual(
+        fixture.service.status('session-14').servers.map(({ serverName, toolCount }) => [serverName, toolCount]),
+        [['alpha', 1], ['beta', 1]],
+      )
+      assert.deepEqual(
+        fixture.service.status('session-14').servers[0].tools,
+        [{ name: 'mcp__alpha__ping', description: 'ping', parametersJson: '{"type":"object"}' }],
+      )
+    }
+
+    // A registry that cannot answer must not fail the whole panel: the servers
+    // still list, just without tools, and the failure is logged.
+    fixture.setToolService({ schemas: () => { throw new Error('no selected root') } })
+    const broken = fixture.service.status('session-14')
+    assert.deepEqual(broken.servers.map(({ serverName, mounted, toolCount }) => [serverName, mounted, toolCount]),
+      [['alpha', true, 0], ['beta', true, 0]])
+    // One read per snapshot, so the failure is logged once even with two servers.
+    assert.equal(fixture.log.filter((line) => line.startsWith('warn') && line.includes('no selected root')).length, 1)
+
+    // No tool service at all (a host that dropped the service) lists no tools.
+    fixture.setToolService(undefined)
+    assert.deepEqual(fixture.service.status('session-14').servers.map((server) => server.toolCount), [0, 0])
     await assertNoLeakedRejections()
   } finally {
     await rm(root, { recursive: true, force: true })

@@ -122,6 +122,8 @@ dsh plugin --profile web add /绝对路径/dsh-mcp-autoload
 
 Peer 包（`@deepseek-ai/cordis`、`@deepseek-ai/schemastery`、`@deepseek-ai/dsh-mcp-client`、`@deepseek-ai/dsh-typert-protocol`）由 DSH 安装提供；bundle 声明它们仅用于版本检查。要求 DSH `>=0.2.1-0 <0.4.0`。两个 `@deepseek-ai/dsh-*` peer 范围带显式的 `>=0.3.0-0` 分支，这样 `0.3.0` 预发布宿主在 npm 的严格预发布规则下也能匹配，不会在安装时报 `ERESOLVE`。
 
+工具清单兼容两代宿主 API：0.2 的 `ctx.tools.schemas(scope)` 与 0.3 起的 `ctx.tools.getAll(scope)` 都能读。工具注册表暂时读不到时（没有选中 root、重名冲突），面板照常列出 manifest 里的 server，只是不带工具列表。
+
 若 DSH 升级后删除了本 bundle 用到的 Client UI API，停靠栏会显示
 `MCP 服务器 · 渲染失败`（悬停看原因，`console.error` 里是同样的信息），
 而不是无声消失。

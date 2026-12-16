@@ -196,15 +196,17 @@ export class McpAutoloadService extends TypertRemoteService {
     const recorded = agent === undefined ? undefined : this._agents.get(agent)
     const projectNames = new Set(recorded?.mounts.filter(mount => mount.mounted).map(mount => mount.serverName) ?? [])
     const servers = []
+    // Read the registry once per snapshot: a row is filled from the same listing.
+    const schemas = agent === undefined ? [] : toolSchemasOf(this.ctx, agent)
     if (recorded !== undefined && agent !== undefined) {
       for (const mount of recorded.mounts) {
-        servers.push(viewOf(mount, 'project', mount.mounted ? toolsOf(this.ctx, agent, mount.serverName) : []))
+        servers.push(viewOf(mount, 'project', mount.mounted ? toolsOf(schemas, mount.serverName) : []))
       }
     }
     // User-level: mcp__ tools visible to this agent whose server is not a project mount.
     if (agent !== undefined) {
       const seen = new Set(projectNames)
-      for (const group of groupToolsByServer(this.ctx, agent)) {
+      for (const group of groupToolsByServer(schemas)) {
         if (seen.has(group.serverName)) continue
         seen.add(group.serverName)
         servers.push(viewOf({
@@ -229,9 +231,30 @@ export class McpAutoloadService extends TypertRemoteService {
   }
 }
 
-/** Read one agent's registered `mcp__<server>__*` tool views. */
-function toolsOf(ctx, agent, serverName) {
-  const schemas = ctx.tools?.schemas(agent) ?? []
+/**
+ * Read one scope's registered model-facing tool schemas.
+ *
+ * DSH 0.2 exposed `ctx.tools.schemas(scope)`; DSH 0.3 replaced it with
+ * `ctx.tools.getAll(scope)`, which returns whole definitions. Both carry the
+ * `name`, `description`, and `parameters` this plugin reads, so either answers.
+ * A registry that cannot answer (no selected root, ambiguous names) yields no
+ * tools instead of failing the whole inventory.
+ */
+function toolSchemasOf(ctx, scope) {
+  const tools = ctx.tools
+  if (tools === undefined || tools === null) return []
+  try {
+    if (typeof tools.schemas === 'function') return tools.schemas(scope) ?? []
+    if (typeof tools.getAll === 'function') return tools.getAll(scope) ?? []
+  } catch (error) {
+    ctx.logger.warn(`mcp-autoload: reading the tool registry failed: ${String(error)}`)
+    return []
+  }
+  return []
+}
+
+/** Read one server's registered `mcp__<server>__*` tool views. */
+function toolsOf(schemas, serverName) {
   const views = []
   for (const schema of schemas) {
     const name = typeof schema.name === 'string' ? schema.name : ''
@@ -245,9 +268,8 @@ function toolsOf(ctx, agent, serverName) {
   return views.sort((left, right) => left.name < right.name ? -1 : 1)
 }
 
-/** Group one agent's registered mcp__ tools by server segment. */
-function groupToolsByServer(ctx, agent) {
-  const schemas = ctx.tools?.schemas(agent) ?? []
+/** Group one scope's registered mcp__ tools by server segment. */
+function groupToolsByServer(schemas) {
   const groups = new Map()
   for (const schema of schemas) {
     const name = typeof schema.name === 'string' ? schema.name : ''
@@ -536,7 +558,7 @@ async function discoverForAgent(ctx, config, service, agent, signal, options = {
       }
       // Backfill path only: this server is already bridged into the agent, so
       // keep the live mount and rebuild only the inventory record.
-      if (options.skipMounted === true && toolsOf(service.ctx, agent, mount.serverName).length > 0) {
+      if (options.skipMounted === true && toolsOf(toolSchemasOf(service.ctx, agent), mount.serverName).length > 0) {
         mount.mounted = true
         service.updateMount(agent, rawName, { mounted: true })
         return

@@ -1,16 +1,19 @@
 import { randomUUID } from 'node:crypto'
-import { chmod, copyFile, open, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { chmod, open, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const MAX_CONFIG_BYTES = 1_048_576
 const LOCK_TIMEOUT_MS = 10_000
 const LOCK_GRACE_MS = 5_000
-const KEEP_BACKUPS = 5
-const BACKUP_MARKER = '.bak-'
-const BACKUP_NAME = /\.bak-\d{13}-[0-9a-f]{8}$/
 
-/** Update one project MCP entry under a lock, keeping a backup and atomic rename. */
+/**
+ * Update one project MCP entry under a lock, replacing the file atomically.
+ *
+ * No backup copy is written: the toggle is reversible from the UI, and a
+ * sibling temp file plus `rename` already means a reader never sees a
+ * half-written manifest. The written file is read back and validated below, so
+ * a toggle that cannot be persisted still reports a failure.
+ */
 export async function setManifestServerEnabled(path, rawName, enabled) {
   if (typeof rawName !== 'string' || rawName.length === 0 || typeof enabled !== 'boolean') {
     throw new Error('invalid MCP toggle request')
@@ -49,11 +52,6 @@ export async function setManifestServerEnabled(path, rawName, enabled) {
     const content = `${JSON.stringify(manifest, null, 2)}\n`
     if (Buffer.byteLength(content, 'utf8') > MAX_CONFIG_BYTES) throw new Error(`updated manifest exceeds ${MAX_CONFIG_BYTES} bytes: ${target}`)
     const mode = fileInfo.mode & 0o777
-    const backupPath = `${target}${BACKUP_MARKER}${Date.now()}-${randomUUID().slice(0, 8)}`
-    await copyFile(target, backupPath)
-    await chmod(backupPath, mode)
-    const backup = await readFile(backupPath, 'utf8')
-    if (backup !== original) throw new Error(`manifest backup verification failed: ${backupPath}`)
     await writeAtomically(target, content, mode)
 
     const written = await readFile(target, 'utf8')
@@ -62,8 +60,7 @@ export async function setManifestServerEnabled(path, rawName, enabled) {
     const savedEntry = saved?.mcpServers?.[rawName]
     const savedEnabled = savedEntry?.disabled !== true && savedEntry?.enabled !== false
     if (savedEnabled !== enabled) throw new Error(`manifest write verification failed for MCP server "${rawName}"`)
-    await pruneBackups(target, backupPath)
-    return { backupPath, entry: savedEntry }
+    return { entry: savedEntry }
   } finally {
     await lock.handle.close().catch(() => {})
     await releaseLock(lockPath, lock.token)
@@ -174,23 +171,4 @@ function isProcessAlive(pid) {
   } catch (error) {
     return error?.code === 'EPERM'
   }
-}
-
-/**
- * Keep the newest backups and drop older ones, counting the backup this call
- * just reported against the budget. Only names this module produced are
- * considered, and `keepPath` is never a candidate — never a hand-made file the
- * user happens to have named the same way, and never the reported backup.
- */
-async function pruneBackups(target, keepPath) {
-  const directory = dirname(target)
-  const prefix = `${basename(target)}${BACKUP_MARKER}`
-  const names = await readdir(directory).catch(() => [])
-  const stale = names
-    .filter(name => name.startsWith(prefix) && BACKUP_NAME.test(name))
-    .filter(name => join(directory, name) !== keepPath)
-    .sort()
-    .reverse()
-    .slice(KEEP_BACKUPS - 1)
-  await Promise.all(stale.map(name => rm(join(directory, name), { force: true }).catch(() => {})))
 }

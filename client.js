@@ -115,7 +115,6 @@ window.__ModuleLoader__.load({
           properties: {
             changed: { type: 'boolean' },
             enabled: { type: 'boolean' },
-            backupPath: { type: 'string' },
           },
           required: ['changed'],
           additionalProperties: false,
@@ -161,7 +160,7 @@ window.__ModuleLoader__.load({
         enable: 'Enable',
         disable: 'Disable',
         toggleFailed: 'Failed to change MCP server',
-        toggleDone: 'MCP server updated. Backup: ',
+        toggleDone: 'MCP server updated.',
         mountFailed: 'Connection failed',
         connected: 'Connected',
         mountFailedState: 'Mount failed',
@@ -198,7 +197,7 @@ window.__ModuleLoader__.load({
         enable: '启用',
         disable: '禁用',
         toggleFailed: '修改 MCP 状态失败',
-        toggleDone: '已更新 MCP。备份：',
+        toggleDone: '已更新 MCP。',
         mountFailed: '连接失败',
         connected: '已连接',
         mountFailedState: '挂载失败',
@@ -888,8 +887,8 @@ window.__ModuleLoader__.load({
         const retrying = server.enabled && !server.mounted;
         const enabled = retrying || !server.enabled;
         // No confirmation dialog in either direction: the toggle is a
-        // reversible switch, the manifest write is locked and backed up, and
-        // the row's own state plus the notice/error below is the feedback.
+        // reversible switch, the manifest write is locked and atomic, and the
+        // row's own state plus the notice/error below is the feedback.
         // This toggle owns `busy` through a symbol, so a load chain settling
         // meanwhile can never clear the flag of a toggle that is still running.
         const owner = Symbol('toggle');
@@ -901,7 +900,7 @@ window.__ModuleLoader__.load({
           const result = await remoteApi.setEnabled(sessionId, server.rawName, enabled);
           if (!aliveRef.current || sessionRef.current !== sessionId) return;
           if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
-          setNotice(result.value.backupPath ? `${t('toggleDone')} ${result.value.backupPath}` : t(enabled ? 'enabled' : 'disabled'));
+          setNotice(t('toggleDone'));
           await load(false);
         } catch (cause) {
           if (!aliveRef.current || sessionRef.current !== sessionId) return;

@@ -9,7 +9,7 @@ DSH 插件：自动发现项目级 `.agents/mcp.json`，按会话挂载其中的
 | `index.js` | host 侧 Cordis 插件 + Typert Remote 服务（`mcpAutoload/status`、`mcpAutoload/setEnabled`） |
 | `client.js` | 浏览器端 UI bundle（`window.__ModuleLoader__.load`），镜像 host 的 Remote descriptor |
 | `wire.js` | 两端共享的 descriptor 契约。浏览器 bundle 不能 import host 模块，所以两边是**手工同步**的副本 |
-| `manifest.js` | `.agents/mcp.json` 的读改写：加锁、备份、原子替换、写后校验 |
+| `manifest.js` | `.agents/mcp.json` 的读改写：加锁、原子替换、写后校验（不留备份副本） |
 | `cordis.patch.yml` | bundle patch，由 `package.json` 的 `dsh.bundle.patch` 声明 |
 | `manifest.test.js`、`wire.test.js` | `node --test` 用例 |
 | `PUBLISHING.md` | 发版与 awesome-dsh-plugin 收录流程：npm 绑定、收录前置条件、条目格式、合并后站点生效时序 |
@@ -51,11 +51,11 @@ git tag vX.Y.Z && git push origin vX.Y.Z
 
 - 全 ESM，**无构建步骤**（源码即发布产物），2 空格缩进，单引号。
 - MCP server 名进入 `McpClient.Config` 之前必须经 `normalizeServerName`：`@deepseek-ai/dsh-mcp-client` 的 `serverName` 带 `^[A-Za-z0-9_-]{1,32}$` 校验，中文名或超长名不规范化会直接抛错。
-- 改写用户的 `.agents/mcp.json` 必须走「加锁 → 备份 → 原子 rename → 写后校验」，且任何失败路径都不允许留下「文件声称的状态与会话实际能做到的状态不一致」。禁用时应先卸载成功再写盘。
+- 改写用户的 `.agents/mcp.json` 必须走「加锁 → 同级 temp + 原子 rename → 写后校验」，且任何失败路径都不允许留下「文件声称的状态与会话实际能做到的状态不一致」。禁用时应先卸载成功再写盘。
 - 不要声明未使用的 `peerDependencies`（曾出现幽灵依赖 `@deepseek-ai/dsh-atomic-write`，npm 上也没有匹配的稳定版本）。
 - 版本范围两套判定规则不同：`engines.dsh` 由 DSH 用 `includePrerelease: true` 判定（`>=0.2.1-0 <0.4.0` 即可覆盖 `0.3.0-rc.2`），而 `peerDependencies` 由 npm 按严格预发布规则判定，**必须带显式的 `>=0.3.0-0` 分支**，写成 `>=0.2.1-0 <0.3.0 || >=0.3.0-0 <0.4.0`，否则预发布宿主安装时报 `ERESOLVE`。
 - 读工具清单只能用 `toolSchemasOf(ctx, scope)`：DSH 0.2 有 `ctx.tools.schemas(scope)`，0.3 起改成 `ctx.tools.getAll(scope)`（返回整份 `ToolDefinition`，`name`/`description`/`parameters` 字段一致）。别再直接写 `ctx.tools.schemas(...)`——0.3 宿主上会抛 `ctx.tools?.schemas is not a function`，整块面板报「加载 MCP 清单失败」。注册表抛错时返回空数组并 `warn`，不允许连 server 行一起丢掉。
-- 备份文件（`.bak-<时间戳>-<uuid>`）只保留最近 5 份；清理时只匹配本模块产出的文件名，绝不按前缀乱删。
+- 启停不生成 `.bak-*` 备份副本（用户要求；开关本身可逆，原子替换已保证读者看不到半截文件）。**不要**为了「保险」再把它加回来，也不要顺手清理目录里的 `.bak-*`——那是用户自己的文件。
 
 ## 多会话
 

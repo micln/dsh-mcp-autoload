@@ -58,7 +58,6 @@ export const MCP_AUTOLOAD_TOGGLE_RESULT_JSON = {
   properties: {
     changed: { type: 'boolean' },
     enabled: { type: 'boolean' },
-    backupPath: { type: 'string' },
   },
   required: ['changed'],
   additionalProperties: false,

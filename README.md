@@ -131,9 +131,9 @@ same algorithm the DSH ACP bridge uses), e.g. `我的服务器` → `server_<has
 - **In-session management.** The popover can enable/disable project MCP servers;
   a click applies immediately — no browser confirmation dialog in either
   direction (the row's own state and the notice below are the feedback).
-  The manifest is locked, backed up (only the five
-  newest backups are kept) and replaced atomically; a symlinked manifest is
-  followed so the link itself survives. Disabling unloads its tools at once. If
+  The manifest is locked and replaced atomically — no backup copy is written,
+  the toggle itself is the reversible action; a symlinked manifest is followed
+  so the link itself survives. Disabling unloads its tools at once. If
   re-enabling cannot mount, the manifest is rolled back to its previous state and
   the failure is reported — the file never claims a state the session could not
   actually mount.

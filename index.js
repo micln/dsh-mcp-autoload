@@ -137,14 +137,14 @@ export class McpAutoloadService extends TypertRemoteService {
         await mount.fiber?.dispose()
         mount.mounted = false
         mount.fiber = undefined
-        const { backupPath, entry } = await setManifestServerEnabled(recorded.manifestPath, rawName, false)
+        const { entry } = await setManifestServerEnabled(recorded.manifestPath, rawName, false)
         mount.entry = entry
         mount.enabled = false
-        return { changed: true, enabled, backupPath }
+        return { changed: true, enabled }
       }
 
       const previousEnabled = mount.enabled
-      const { backupPath, entry } = await setManifestServerEnabled(recorded.manifestPath, rawName, true)
+      const { entry } = await setManifestServerEnabled(recorded.manifestPath, rawName, true)
       mount.entry = entry
       mount.enabled = true
       mount.mounted = false
@@ -178,7 +178,7 @@ export class McpAutoloadService extends TypertRemoteService {
         }
         throw error
       }
-      return { changed: true, enabled, backupPath }
+      return { changed: true, enabled }
     } finally {
       this._pendingToggles.delete(pendingKey)
     }
